@@ -1,0 +1,13 @@
+{
+  "name": "kuducv",
+  "version": "1.0.0",
+  "description": "Make a CV (resume) in your browser and save it as PDF. Nothing is uploaded.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "test:browser": "node tests/browser.mjs",
+    "serve": "node tools/serve.mjs 8080"
+  }
+}

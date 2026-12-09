@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<title>KUDUCV</title>
+<meta name="description" content="KUDUCV makes a CV (resume) in your browser, in three looks, with your photo if you like, saved as PDF. Free, and nothing leaves your device.">
+<meta name="theme-color" content="#1c7ed6">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="assets/icons/icon-192.png">
+<link rel="apple-touch-icon" href="assets/icons/apple-touch-icon.png">
+<style id="pageSize">@page { size: A4; margin: 12mm 0; }</style>
+<style>
+  :root { --bg:#f6f7f9; --card:#ffffff; --row:#f0f2f5; --head:#eceff3; --line:#dfe3ea; --text:#1c2330; --subtle:#5b6676; --accent:#1c7ed6; --on-accent:#ffffff; --danger:#c92a2a; --desk:#e3e6eb; }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg:#15181d; --card:#1e2229; --row:#242931; --head:#262b33; --line:#333a45; --text:#eef1f5; --subtle:#a3adba; --accent:#74c0fc; --on-accent:#08223a; --danger:#ff6b6b; --desk:#101318; }
+  }
+  * { box-sizing:border-box; }
+  html, body { height:100%; }
+  body { margin:0; background:var(--bg); color:var(--text); font:14px/1.45 "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif; display:flex; flex-direction:column; }
+  [hidden] { display:none !important; }
+  header { display:flex; align-items:center; gap:8px; padding:8px 14px; background:var(--card); border-bottom:1px solid var(--line); }
+  header img { width:30px; height:30px; border-radius:7px; }
+  header h1 { font-size:17px; margin:0 6px 0 0; letter-spacing:.4px; }
+  .grow { flex:1; }
+  button, select, .filebutton { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:7px; padding:6px 11px; cursor:pointer; min-height:32px; }
+  button:hover:not(:disabled), .filebutton:hover { background:var(--row); }
+  button:disabled { opacity:.45; cursor:default; }
+  button.main { background:var(--accent); color:var(--on-accent); border-color:var(--accent); font-weight:600; }
+  button.main:hover:not(:disabled) { filter:brightness(1.08); background:var(--accent); }
+  button.danger { color:var(--danger); }
+  button.plain { border-color:transparent; background:none; }
+  button:focus-visible, select:focus-visible, input:focus-visible, textarea:focus-visible, .filebutton:focus-within { outline:2px solid var(--accent); outline-offset:1px; }
+  button[aria-pressed="true"] { background:var(--head); border-color:var(--accent); box-shadow:inset 0 -2px 0 var(--accent); font-weight:600; }
+  input[type=checkbox] { accent-color:var(--accent); }
+  input[type=text], input[type=email], input[type=date], input[type=search], textarea, select { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:7px; padding:6px 9px; min-width:0; }
+  input[type=color] { width:40px; height:32px; padding:2px; border:1px solid var(--line); border-radius:7px; background:var(--card); }
+  textarea { resize:vertical; }
+  .filebutton input { position:absolute; opacity:0; width:1px; height:1px; }
+  .filebutton { display:inline-flex; align-items:center; justify-content:center; position:relative; }
+  label.field { display:flex; flex-direction:column; gap:3px; font-size:13px; color:var(--subtle); }
+  label.field > input, label.field > textarea, label.field > select { color:var(--text); font-size:14px; }
+  .check { display:flex; gap:7px; align-items:center; }
+  .note { color:var(--subtle); font-size:13px; margin:0; }
+
+  #tabs { display:none; }
+  #app { flex:1; min-height:0; display:flex; }
+  #list { width:260px; flex:none; display:flex; flex-direction:column; background:var(--card); border-right:1px solid var(--line); min-height:0; }
+  #list .tools { padding:10px; display:grid; grid-template-columns:1fr 1fr; gap:6px; border-bottom:1px solid var(--line); }
+  #cvs { flex:1; overflow:auto; padding:6px; display:flex; flex-direction:column; gap:3px; }
+  .cv { text-align:left; display:flex; flex-direction:column; border:2px solid transparent; background:none; padding:7px 9px; }
+  .cv.current { border-color:var(--accent); background:var(--row); }
+  .cv b { font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .cv span { font-size:12px; color:var(--subtle); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  #cvs p { padding:8px; color:var(--subtle); font-size:13px; margin:0; }
+  #list .foot { padding:10px; display:flex; flex-wrap:wrap; gap:6px; border-top:1px solid var(--line); }
+  #list .foot > * { flex:1 1 auto; font-size:13px; }
+
+  #editor { flex:1; min-width:360px; overflow:auto; padding:16px; display:flex; flex-direction:column; gap:14px; }
+  #editor h2 { font-size:13px; text-transform:uppercase; letter-spacing:.6px; color:var(--subtle); margin:12px 0 0; }
+  #form { display:flex; flex-direction:column; gap:12px; }
+  .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(170px, 1fr)); gap:10px; }
+  .grid .wide { grid-column:1 / -1; }
+  .row { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+  .chips { display:flex; gap:4px; flex-wrap:wrap; }
+  #look { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:12px; display:flex; flex-wrap:wrap; gap:12px 18px; align-items:flex-end; }
+  #look input[type=range] { width:120px; accent-color:var(--accent); }
+  #photoShow { width:64px; height:64px; border-radius:50%; object-fit:cover; border:1px solid var(--line); }
+  .section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:10px 12px 12px; display:flex; flex-direction:column; gap:8px; }
+  .section.hidden { opacity:.6; }
+  .section .bar { display:flex; gap:4px; align-items:center; }
+  .section .bar input { flex:1; font-weight:600; font-size:15px; }
+  .section .bar button, .entry .bar button { padding:3px 8px; min-height:30px; }
+  .section textarea { min-height:70px; }
+  .entry { border-top:1px solid var(--line); padding-top:8px; display:flex; flex-direction:column; gap:6px; }
+  .entry .bar { display:flex; gap:4px; justify-content:flex-end; }
+  .entry .grid { grid-template-columns:repeat(auto-fill, minmax(150px, 1fr)); gap:6px; }
+  .entry textarea { min-height:60px; }
+  #actions { position:sticky; bottom:-16px; margin:0 -16px -16px; padding:12px 16px; background:var(--bg); border-top:1px solid var(--line); display:flex; flex-wrap:wrap; gap:8px; z-index:2; }
+  #welcome { max-width:640px; margin:30px auto; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:22px; }
+  #welcome h2 { font-size:20px; margin:0 0 8px; text-transform:none; letter-spacing:0; color:var(--text); }
+  #welcome .row { margin-top:14px; }
+
+  #preview { width:46%; max-width:820px; flex:none; background:var(--desk); overflow:auto; padding:12px 20px 20px; border-left:1px solid var(--line); }
+  #pages { margin:0 0 8px; font-size:13px; color:var(--subtle); }
+  #scaler { transform-origin:top left; }
+
+  /* The page itself: always paper-white, in the CV's own colour, at its real size. Sizes inside are in em, so the
+     text size chosen makes everything bigger or smaller together. */
+  #sheet { --c:#1c7ed6; --tint:color-mix(in srgb, var(--c) 10%, #fff); --inner:272mm; position:relative; width:210mm; min-height:297mm; padding:12mm 16mm; background:#fff; color:#1c2330; box-shadow:0 2px 14px rgba(0,0,0,.18); font:10pt/1.42 "Segoe UI", Calibri, Carlito, system-ui, -apple-system, Roboto, Arial, sans-serif; overflow-wrap:break-word; }
+  #sheet.letter { width:8.5in; min-height:11in; --inner:calc(11in - 25mm); }
+  #sheet.serif { font-family:Georgia, Cambria, "Times New Roman", "Noto Serif", serif; }
+  #sheet a { color:inherit; text-decoration:none; }
+  #sheet h1 { margin:0; font-size:2.3em; line-height:1.15; font-weight:700; letter-spacing:.3px; }
+  #sheet .headline { margin:.2em 0 0; font-size:1.2em; color:var(--c); }
+  #sheet .contact { margin:.5em 0 0; color:#4a5463; }
+  #sheet .contact span + span::before { content:"  ·  "; white-space:pre; color:#9aa2ad; }
+  #sheet .photo { width:28mm; height:28mm; border-radius:50%; object-fit:cover; flex:none; }
+  #sheet section { margin-top:1.3em; }
+  #sheet h2 { margin:0 0 .5em; font-size:1.05em; text-transform:uppercase; letter-spacing:1.4px; color:var(--c); font-weight:700; break-after:avoid; }
+  #sheet p { margin:0 0 .35em; white-space:pre-line; }
+  #sheet ul { margin:.15em 0 .35em; padding-left:1.25em; }
+  #sheet li { margin:.1em 0; }
+  #sheet .item { break-inside:avoid; margin-bottom:.8em; }
+  #sheet .item:last-child { margin-bottom:0; }
+  #sheet .line { display:flex; justify-content:space-between; gap:1em; align-items:baseline; }
+  #sheet .what { font-weight:700; font-size:1.05em; }
+  #sheet .when { color:#4a5463; white-space:nowrap; flex:none; }
+  #sheet .where { color:var(--c); font-weight:600; }
+  #sheet .place { color:#6b7480; font-style:italic; flex:none; }
+  #sheet .inline .level { color:#6b7480; }
+  #sheet .guide { position:absolute; left:0; right:0; border-top:1px dashed #c92a2a; pointer-events:none; }
+  #sheet .guide span { position:absolute; right:4mm; top:-1.6em; font:11px system-ui, sans-serif; color:#c92a2a; background:#fff; padding:0 4px; }
+
+  /* Classic: everything in the middle at the top, a line under each heading. */
+  #sheet.classic .who { text-align:center; display:flex; flex-direction:column; align-items:center; gap:3mm; }
+  #sheet.classic h2 { border-bottom:1.5px solid var(--c); padding-bottom:.2em; }
+  /* Simple: headings in their own narrow column on the left. */
+  #sheet.simple .who { display:flex; gap:6mm; align-items:center; justify-content:space-between; border-bottom:2px solid var(--c); padding-bottom:5mm; }
+  #sheet.simple h1 { color:var(--c); }
+  #sheet.simple .headline { color:#1c2330; }
+  #sheet.simple section { display:grid; grid-template-columns:36mm 1fr; gap:5mm; }
+  #sheet.simple h2 { font-size:.95em; letter-spacing:1px; margin:.15em 0 0; }
+  /* Modern: a coloured column down the left with you, your skills and languages. */
+  #sheet.modern { padding:0; }
+  #sheet.modern .cols { display:grid; grid-template-columns:64mm 1fr; min-height:297mm; }
+  #sheet.modern.letter .cols { min-height:11in; }
+  #sheet.modern .side { background:var(--tint); padding:12mm 7mm 12mm 10mm; }
+  #sheet.modern .main { padding:12mm 14mm 12mm 9mm; }
+  #sheet.modern .side .photo { width:36mm; height:36mm; display:block; margin:0 auto 6mm; }
+  #sheet.modern .side .contact { margin:0; display:flex; flex-direction:column; gap:.35em; }
+  #sheet.modern .side .contact span + span::before { content:none; }
+  #sheet.modern .side section:first-child { margin-top:0; }
+  #sheet.modern .side .inline { display:flex; flex-direction:column; gap:.3em; }
+  #sheet.modern .side .inline .level { display:block; font-size:.9em; }
+  #sheet.modern h1 { color:var(--c); }
+  #sheet.modern .who { margin-bottom:.2em; }
+
+  dialog { border:1px solid var(--line); border-radius:12px; background:var(--card); color:var(--text); padding:20px; max-width:min(640px, calc(100% - 24px)); width:100%; }
+  dialog::backdrop { background:rgba(0,0,0,.45); }
+  dialog h2 { margin:0 0 12px; font-size:18px; }
+  dialog .buttons { display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-top:16px; }
+  dialog li { margin:4px 0; }
+  .heart { color:var(--accent); }
+  #toast { position:fixed; left:50%; bottom:20px; transform:translate(-50%, 20px); background:var(--text); color:var(--bg); padding:9px 16px; border-radius:8px; opacity:0; transition:.25s; pointer-events:none; z-index:30; max-width:calc(100% - 32px); }
+  #toast.show { opacity:1; transform:translate(-50%, 0); }
+
+  @media (max-width:1100px) {
+    #tabs { display:flex; gap:6px; padding:6px 10px; background:var(--card); border-bottom:1px solid var(--line); }
+    #tabs button { flex:1; }
+    #list, #editor, #preview { display:none; }
+    body[data-view="list"] #list, body[data-view="edit"] #editor { display:flex; flex:1; width:auto; max-width:none; border:0; }
+    body[data-view="page"] #preview { display:block; flex:1; width:auto; max-width:none; border:0; }
+    #editor { min-width:0; }
+  }
+  @media (max-width:640px) {
+    header { padding:8px 10px; gap:6px; }
+    header h1 { font-size:15px; }
+    header button { padding:6px 9px; }
+    #editor { padding:12px; }
+    #actions { margin:0 -12px -16px; padding:10px 12px; }
+  }
+
+  @media print {
+    html, body { height:auto; background:#fff; display:block; }
+    header, #tabs, #list, #editor, dialog, #toast, #pages, #sheet .guide { display:none !important; }
+    #app { display:block; }
+    #preview { display:block !important; width:auto; max-width:none; padding:0; border:0; background:#fff; overflow:visible; }
+    #scaler { transform:none !important; height:auto !important; }
+    /* The paper's own margins (12 mm at the top and bottom of every page) take the place of the page's. */
+    #sheet, #sheet.letter { box-shadow:none; min-height:0; padding-top:0; padding-bottom:0; }
+    #sheet.modern .cols, #sheet.modern.letter .cols { min-height:var(--inner); }
+    #sheet.modern .side, #sheet.modern .main { padding-top:0; padding-bottom:0; }
+    #sheet, #sheet * { -webkit-print-color-adjust:exact; print-color-adjust:exact; }
+  }
+</style>
+</head>
+<body data-view="list">
+<header>
+  <img src="assets/icons/icon-192.png" alt="">
+  <h1>KUDUCV</h1>
+  <span class="grow"></span>
+  <button id="help">Help</button>
+  <button id="about">About</button>
+</header>
+<nav id="tabs">
+  <button data-view="list">CVs</button>
+  <button data-view="edit">Edit</button>
+  <button data-view="page">See the page</button>
+</nav>
+
+<div id="app">
+  <aside id="list" aria-label="Your CVs">
+    <div class="tools">
+      <button class="main" data-new="blank">New CV</button>
+      <button data-new="example">Try an example</button>
+    </div>
+    <div id="cvs"></div>
+    <div class="foot">
+      <button id="backup" title="Every CV kept here, in one file">Backup</button>
+      <label class="filebutton" title="Put back the CVs from a backup file">Put back…<input id="restore" type="file" accept=".json,application/json"></label>
+    </div>
+  </aside>
+
+  <main id="editor">
+    <div id="welcome">
+      <h2>Make your CV</h2>
+      <p>Write it here, see it as a page while you type, pick one of three looks and your colour, and save it as PDF. Everything stays in this browser: nothing is sent anywhere.</p>
+      <p class="note">Keep several CVs, one for each kind of job: make a copy and change what matters.</p>
+      <div class="row">
+        <button class="main" data-new="blank">Start a new CV</button>
+        <button data-new="example">Try an example</button>
+      </div>
+    </div>
+
+    <form id="form" hidden autocomplete="off">
+      <div id="look" role="group" aria-label="How it looks">
+        <div class="field">Look
+          <div class="chips" id="designs"></div>
+        </div>
+        <label class="field">Colour <input id="colour" type="color"></label>
+        <label class="field">Letters <select id="font"></select></label>
+        <label class="field">Text size <span class="row"><input id="size" type="range" min="8.5" max="12" step="0.5"><span id="sizeShow"></span></span></label>
+        <label class="field">Paper <select id="paper"><option value="a4">A4</option><option value="letter">Letter</option></select></label>
+      </div>
+
+      <label class="field">What is this CV for? (only you see this) <input id="label" type="text" maxlength="100" placeholder="For shop jobs, for my first job…"></label>
+
+      <h2>You</h2>
+      <div class="grid">
+        <label class="field">Your name <input id="pName" type="text" maxlength="200" autocomplete="name"></label>
+        <label class="field">What you do <input id="pHeadline" type="text" maxlength="200" placeholder="Shop manager, nurse, student…"></label>
+        <label class="field">Email <input id="pEmail" type="email" maxlength="200" autocomplete="email"></label>
+        <label class="field">Phone <input id="pPhone" type="text" maxlength="100" autocomplete="tel"></label>
+        <label class="field">Where you live <input id="pPlace" type="text" maxlength="200" placeholder="Town, country"></label>
+        <label class="field wide">Links, one a line (LinkedIn, your own site…) <textarea id="pLinks" rows="2" maxlength="2000"></textarea></label>
+        <div class="field wide">Photo (leave it out where employers don't expect one)
+          <div class="row"><img id="photoShow" alt="Your photo" hidden>
+            <label class="filebutton">Choose a photo…<input id="photoFile" type="file" accept="image/*"></label>
+            <label class="check" id="photoOnBox" hidden><input id="photoOn" type="checkbox"> Show it on the page</label>
+            <button type="button" id="photoRemove" hidden>Remove</button></div>
+        </div>
+      </div>
+
+      <div id="sections"></div>
+      <div class="row">
+        <select id="addWhich" aria-label="Section to add"></select>
+        <button type="button" id="addSection">Add this section</button>
+      </div>
+
+      <div id="actions">
+        <button type="button" id="print" class="main">Save as PDF or print</button>
+        <button type="button" id="saveText">Save as text</button>
+        <button type="button" id="copyText">Copy the text</button>
+        <button type="button" id="duplicate">Make a copy</button>
+        <span class="grow"></span>
+        <button type="button" id="remove" class="danger">Delete</button>
+      </div>
+    </form>
+  </main>
+
+  <section id="preview" aria-label="The page as it will be saved">
+    <p id="pages"></p>
+    <div id="scaler"><article id="sheet"></article></div>
+  </section>
+</div>
+
+<dialog id="askBox">
+  <h2 id="askTitle"></h2>
+  <p id="askText"></p>
+  <div class="buttons">
+    <button id="askNo">Cancel</button>
+    <button id="askYes" class="main"></button>
+  </div>
+</dialog>
+
+<dialog id="helpBox">
+  <h2>How to use KUDUCV</h2>
+  <ul>
+    <li>Choose <b>New CV</b>, or <b>Try an example</b> to see how one looks.</li>
+    <li>Fill in <b>You</b>, then each section. In a box of text, a line starting with <b>-</b> becomes a point. In Skills and Languages, put one on each line; <b>English: fluent</b> adds a level.</li>
+    <li>Move a section up or down with the arrows, hide it for now with <b>Hide</b>, or add another one (projects, certificates, volunteering and more) at the end. Empty sections aren't shown.</li>
+    <li>Pick a <b>Look</b>, your colour, the letters and the text size. <b>Classic</b> and <b>Simple</b> are one column, which job sites that read CVs by computer handle best.</li>
+    <li>The page on the right shows the CV as it will be saved, with a red line where a new page starts. On a small screen, tap <b>See the page</b>.</li>
+    <li><b>Save as PDF or print</b> opens your browser's print window: choose <b>Save as PDF</b> (or Microsoft Print to PDF) there. If your browser adds a date or address at the edges, untick <b>Headers and footers</b>.</li>
+    <li><b>Copy the text</b> gives the CV as plain words, to paste into a job site's boxes.</li>
+    <li>Keep one CV for each kind of job: <b>Make a copy</b>, then change what matters for that job.</li>
+    <li>Your CVs are kept in this browser. Make a <b>Backup</b> now and then, and put it back on another computer or browser with <b>Put back…</b>.</li>
+  </ul>
+  <div class="buttons"><button data-close class="main">Close</button></div>
+</dialog>
+
+<dialog id="aboutBox">
+  <h2>About KUDUCV</h2>
+  <p>Make a CV (resume) in your browser, in three looks, with your photo if you like, and save it as PDF.</p>
+  <p>Your CVs never leave your device: nothing is sent anywhere. Once opened, KUDUCV also works without the internet.</p>
+  <p>Version <span id="version"></span>. Free and open source (MIT licence). Part of the <a href="https://azeembukhariprivate.github.io/kudu/">KUDU family</a> of apps.
+    <a href="https://github.com/azeembukhariprivate/kuducv">Source code</a>.</p>
+  <p>Made by Azeem, with Claude and <span class="heart" aria-label="love">♥</span></p>
+  <div class="buttons"><button data-close class="main">Close</button></div>
+</dialog>
+
+<div id="toast" role="status" aria-live="polite"></div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
